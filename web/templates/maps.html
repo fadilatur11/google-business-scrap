@@ -106,8 +106,8 @@
           <input id="city" type="text" value="Probolinggo" required>
         </div>
         <div class="field">
-          <label for="keyword">Kata kunci</label>
-          <input id="keyword" type="text" value="gym">
+          <label for="keyword">Kata kunci (pisah koma)</label>
+          <input id="keyword" type="text" value="gym, fitness">
         </div>
         <div class="field narrow">
           <label for="limit">Maks. tempat</label>
@@ -122,7 +122,8 @@
       </div>
       <p class="hint">IG yang <strong>private</strong> atau bukan akun gym otomatis dibuang — yang lolos
 dicatat <strong>public</strong> + jumlah pengikut. Tanpa API key. ±2–4 detik per tempat;
-Excel selalu <strong>urut A–Z</strong>.</p>
+Excel selalu <strong>urut A–Z</strong>. Kata kunci ganda (mis. <code>gym, fitness</code>)
+        dijalankan bergantian lalu digabung — tempat yang sama otomatis jadi satu baris.</p>
     </form>
   </section>
 

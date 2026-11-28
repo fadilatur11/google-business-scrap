@@ -18,7 +18,13 @@ cd ~/gymfinder
 python3 web_app.py            # buka http://127.0.0.1:5000
 ```
 
-Isi kota → kata kunci → **Scrape**. Kolom "Maks. tempat" kosong/0 = **unlimited** (semua hasil). Progres live per tempat; selesai tinggal
+Isi kota → kata kunci → **Scrape**. Kolom "Maks. tempat" kosong/0 = **unlimited** (semua hasil).
+
+**Kata kunci ganda:** pisahkan dengan koma, mis. `gym, fitness` — dijalankan
+bergantian lalu digabung; tempat yang sama ditemukan lewat dua kata kunci
+otomatis jadi satu baris (kolom yang kosong diisi dari hasil kata kunci lain).
+Ini penting karena gym bernama "X Fitness" tidak selalu muncul di pencarian
+"gym" dan sebaliknya. Progres live per tempat; selesai tinggal
 **Unduh Excel**. Kolom di Excel:
 
 `Nama | Nomor HP | WhatsApp | Instagram | IG Pengikut | IG Status | TikTok |
@@ -40,6 +46,8 @@ semua** (tanpa filter gym).
 python3 scrape_maps.py "gym" "Probolinggo" -o probolinggo.xlsx          # semua hasil (unlimited)
 python3 scrape_maps.py "gym" "Kota Bandung" --limit 40 --ig-guess --csv hasil.csv   # atau batasi
 ```
+
+Kata kunci CLI juga bisa ganda: `python3 scrape_maps.py "gym, fitness" "Kota Bandung"`.
 
 Opsi: `--limit N` (default: **tanpa batas** — semua hasil yang Google berikan), `--show` (lihat Chromium-nya), `--csv`,
 `--all` (tanpa filter), `--no-social`, `--ig-guess` (cari IG dari nama).

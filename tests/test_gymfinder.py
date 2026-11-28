@@ -178,3 +178,20 @@ def test_ig_kandidat_handle():
     guesses = candidates("Nox Gym")
     assert "noxgym" in guesses and "nox.gym" in guesses
     assert candidates("") == []
+
+
+def test_merge_rows_gabung_duplikat_antar_kata_kunci():
+    """'gym' dan 'fitness' menemukan tempat yang sama -> satu baris, kolom lengkap."""
+    from gymfinder.maps import merge_rows
+
+    a = {"name": "DHS Fitness Center", "phone": "+62812", "address": "Jl. Mastrip",
+         "whatsapp": "", "website": ""}
+    b = {"name": "DHS Fitness Center", "phone": "", "address": "Jl. Mastrip",
+         "whatsapp": "https://wa.me/62812", "website": "https://dhs.id"}
+    c = {"name": "Nox Gym", "phone": "+62821", "address": "Kartini 88"}
+
+    merged = merge_rows([a, b, c])
+    assert len(merged) == 2
+    dhs = next(r for r in merged if r["name"] == "DHS Fitness Center")
+    assert dhs["phone"] == "+62812" and dhs["whatsapp"] and dhs["website"]
+    assert any(r["name"] == "Nox Gym" for r in merged)

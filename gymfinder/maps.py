@@ -282,3 +282,32 @@ def is_relevant(row: dict) -> bool:
 def filter_relevant(rows: list[dict]) -> list[dict]:
     """Buang hasil yang jelas bukan gym."""
     return [row for row in rows if is_relevant(row)]
+
+
+def _place_key(row: dict) -> str:
+    """Kunci dedupe: nama + awal alamat, tanpa tanda baca."""
+    name = re.sub(r"[^a-z0-9]", "", (row.get("name") or "").lower())
+    addr = re.sub(r"[^a-z0-9]", "", (row.get("address") or "").lower())[:60]
+    return f"{name}|{addr}"
+
+
+def merge_rows(batches: list[dict]) -> list[dict]:
+    """Gabungkan hasil dari beberapa kata kunci, buang duplikat tempat.
+
+    Tempat yang sama ditemukan lewat "gym" dan "fitness" jadi satu baris;
+    kolom yang kosong diisi dari baris keduanya (mis. satu tidak punya nomor).
+    """
+    merged: dict[str, dict] = {}
+    for row in batches:
+        key = _place_key(row)
+        if not key.strip("|"):
+            continue
+        existing = merged.get(key)
+        if existing is None:
+            merged[key] = dict(row)
+            continue
+        for field in ("phone", "whatsapp", "website", "instagram", "tiktok",
+                      "rating", "address", "maps_url", "ig_followers", "ig_status"):
+            if not existing.get(field) and row.get(field):
+                existing[field] = row[field]
+    return list(merged.values())

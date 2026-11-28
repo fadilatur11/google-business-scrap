@@ -19,7 +19,8 @@ def main(argv: list[str] | None = None) -> int:
         prog="scrape_maps",
         description="Scrape nomor telepon + link Google Maps dari halaman pencarian Maps.",
     )
-    parser.add_argument("keyword", nargs="?", default="gym", help="kata kunci, mis. 'gym' atau 'fitness center'")
+    parser.add_argument("keyword", nargs="?", default="gym",
+                        help="kata kunci, boleh banyak dipisah koma: 'gym, fitness'")
     parser.add_argument("city", nargs="?", help="nama kota, mis. 'Probolinggo'")
     parser.add_argument("-o", "--output", help="file .xlsx (default gym-<kota>.xlsx)")
     parser.add_argument("--limit", type=int, default=None, help="maksimal tempat yang dibuka (default: semua / unlimited)")
@@ -41,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     slug = "".join(c if c.isalnum() else "-" for c in args.city.lower()).strip("-") or "hasil"
     output = args.output or f"gym-{slug}.xlsx"
 
-    print(f"Mencari '{args.keyword}' di {args.city} …")
+    print(f"Mencari [{args.keyword}] di {args.city} …")
     try:
         rows = maps.scrape(
             args.keyword,

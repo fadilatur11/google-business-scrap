@@ -57,7 +57,10 @@ def get(job_id: str) -> dict | None:
 
 def _run(job_id: str) -> None:
     options = (_jobs.get(job_id) or {}).get("options", {})
-    keyword = options.get("keyword", "gym")
+    # kata kunci bisa lebih dari satu: "gym, fitness" -> OR, dijalankan bergantian
+    keywords = [k.strip() for k in (options.get("keyword") or "gym").split(",") if k.strip()]
+    if not keywords:
+        keywords = ["gym"]
     city = options.get("city", "")
     _patch(job_id, status="running", stage="membuka Google Maps")
 
@@ -67,24 +70,34 @@ def _run(job_id: str) -> None:
             _patch(job_id, stage="membuka Google Maps")
         elif stage == "daftar":
             _patch(job_id, stage="membaca daftar hasil", total=info.get("total", 0))
-            _log(job_id, f"{info.get('total', 0)} tempat ditemukan")
+            _log(job_id, f"[{info.get('keyword', '')}] {info.get('total', 0)} tempat ditemukan")
         elif stage == "tempat":
             done, total = info.get("done", 0), info.get("total", 0)
-            _patch(job_id, stage=f"membuka tempat {done}/{total}", done=done, total=total)
+            _patch(job_id, stage=f"[{info.get('keyword', '')}] membuka tempat {done}/{total}",
+                   done=done, total=total)
             name, phone = info.get("name"), info.get("phone")
             if name:
                 _log(job_id, f"{name} — {phone or 'tanpa nomor'}")
 
+    def make_progress(kw: str):
+        def wrapped(info: dict) -> None:
+            info["keyword"] = kw
+            progress(info)
+        return wrapped
+
     try:
-        rows = maps.scrape(
-            keyword,
-            city,
-            limit=options.get("limit") or None,  # 0/kosong = unlimited
-            headless=True,
-            pause=float(options.get("pause") or 1.2),
-            verbose=False,
-            progress=progress,
-        )
+        batches: list[dict] = []
+        for keyword in keywords:
+            rows = maps.scrape(
+                keyword,
+                city,
+                limit=options.get("limit") or None,  # 0/kosong = unlimited, per kata kunci
+                headless=True,
+                pause=float(options.get("pause") or 1.2),
+                verbose=False,
+                progress=make_progress(keyword),
+            )
+            batches.extend(rows)
     except Exception as error:
         _patch(job_id, status="error", stage="gagal", error=str(error))
         _log(job_id, f"{type(error).__name__}: {error}")
@@ -92,6 +105,9 @@ def _run(job_id: str) -> None:
             _log(job_id, traceback.format_exc(limit=2))
         return
 
+    rows = maps.merge_rows(batches)
+    if keywords:
+        _log(job_id, f"total {len(batches)} ditemukan via {len(keywords)} kata kunci -> {len(rows)} unik")
     if not rows:
         _patch(job_id, status="error", stage="gagal",
                error="Tidak ada tempat ditemukan. Coba kata kunci atau kota lain.")
