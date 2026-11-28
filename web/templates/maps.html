@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gym Finder — scrape Maps ke Excel</title>
+<style>
+  :root {
+    --bg: #fafafa; --surface: #ffffff; --border: #e4e4e7;
+    --text: #1a1d1f; --muted: #5f666d;
+    --accent: #0f766e; --accent-soft: #e6f2f0;
+    --danger: #b42318; --warning: #b54708;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/24px -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 32px; }
+  h1 { font-size: 32px; line-height: 38px; margin: 0; font-weight: 600; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 13px; line-height: 20px; margin: 4px 0 0; }
+  nav { display: flex; gap: 16px; font-size: 13px; }
+  nav a { color: var(--muted); text-decoration: none; padding-bottom: 2px; }
+  nav a.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+  nav a:hover { color: var(--text); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 24px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
+  .field.narrow { flex: 0 0 130px; min-width: 130px; }
+  label { font-size: 13px; line-height: 20px; color: var(--muted); font-weight: 500; }
+  input[type=text], input[type=number] {
+    height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); color: var(--text); font: inherit;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { height: 40px; padding: 0 20px; border-radius: var(--radius); border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
+  button:hover { border-color: #c9c9cf; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(0.94); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.small { height: 28px; padding: 0 12px; font-size: 13px; }
+  .checks { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 16px; }
+  .checks label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer; }
+  .hint { font-size: 13px; line-height: 20px; color: var(--muted); margin: 12px 0 0; }
+  .hint code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex: 0 0 auto; }
+  .dot.on { background: var(--accent); }
+  .dot.err { background: var(--danger); }
+  .bar { height: 4px; background: var(--bg); border-radius: 2px; overflow: hidden; margin: 12px 0 16px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); }
+  .meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+
+  .kpis { display: flex; gap: 32px; flex-wrap: wrap; margin: 20px 0; }
+  .kpis div { font-size: 13px; color: var(--muted); }
+  .kpis b { display: block; font-size: 24px; line-height: 30px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; text-transform: uppercase;
+       letter-spacing: .04em; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .phone { font-weight: 500; font-variant-numeric: tabular-nums; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .mark { font-size: 11px; line-height: 18px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); }
+  .empty { color: var(--muted); text-align: center; padding: 40px 24px; font-size: 14px; }
+  .error-box { background: #fdf0ee; border: 1px solid #f3c2bd; color: var(--danger);
+               padding: 12px 16px; border-radius: var(--radius); font-size: 14px; margin-bottom: 16px; }
+  .log { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 20px;
+         color: var(--muted); max-height: 140px; overflow: auto; margin-top: 16px; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+
+  @media (max-width: 720px) {
+    .wrap { padding: 20px 16px 48px; }
+    h1 { font-size: 24px; line-height: 30px; }
+    header { flex-direction: column; align-items: flex-start; }
+    table { display: block; overflow-x: auto; }
+    .kpis { gap: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Gym Finder</h1>
+      <p class="sub">Ambil nomor HP, WhatsApp, Instagram, TikTok, dan link Maps gym — langsung ke Excel.</p>
+    </div>
+    <span class="mark" style="font-size:12px;padding:4px 10px">tanpa API key</span>
+  </header>
+
+  <section class="card">
+    <form id="form">
+      <div class="row">
+        <div class="field">
+          <label for="city">Kota</label>
+          <input id="city" type="text" value="Probolinggo" required>
+        </div>
+        <div class="field">
+          <label for="keyword">Kata kunci</label>
+          <input id="keyword" type="text" value="gym">
+        </div>
+        <div class="field narrow">
+          <label for="limit">Maks. tempat</label>
+          <input id="limit" type="number" value="25" min="1" max="60">
+        </div>
+        <button type="submit" class="primary" id="run">Scrape</button>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="social" checked> Cari Instagram &amp; TikTok</label>
+        <label><input type="checkbox" id="ig_discover"> Cari akun IG langsung di Instagram (dari nama gym)</label>
+        <label><input type="checkbox" id="keep_all"> Tampilkan semua (tanpa filter gym)</label>
+      </div>
+      <p class="hint">IG yang <strong>private</strong> atau bukan akun gym otomatis dibuang — yang lolos
+dicatat <strong>public</strong> + jumlah pengikut. Tanpa API key. ±2–4 detik per tempat;
+Excel selalu <strong>urut A–Z</strong>.</p>
+    </form>
+  </section>
+
+  <section class="card" id="progress-card" hidden>
+    <div class="meta"><span id="stage">menunggu</span><span id="count"></span></div>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="status-text">menyiapkan…</span></div>
+    <div class="error-box" id="error" hidden></div>
+    <div class="log" id="log" hidden></div>
+  </section>
+
+  <section class="card" id="result-card" hidden>
+    <div class="kpis">
+      <div>Tempat<b id="k-total">0</b></div>
+      <div>Punya nomor<b id="k-phone">0</b></div>
+      <div>Instagram<b id="k-ig">0</b></div>
+      <div>TikTok<b id="k-tt">0</b></div>
+    </div>
+    <div class="toolbar">
+      <span class="sub" id="sorted-note">Terurut A–Z</span>
+      <span>
+        <button class="small" id="again">Cari lagi</button>
+        <button class="small primary" id="download">Unduh Excel</button>
+      </span>
+    </div>
+    <div id="table-wrap"></div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let jobId = null;
+let timer = null;
+let rowsData = [];
+
+const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function setStatus(text, kind) {
+  $("status-text").textContent = text;
+  $("dot").className = "dot" + (kind ? " " + kind : "");
+}
+
+function fail(message) {
+  $("run").disabled = false;
+  if (timer) clearInterval(timer);
+  $("error").hidden = false;
+  $("error").textContent = message;
+  setStatus("gagal", "err");
+  $("dot").className = "dot err";
+}
+
+$("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const city = $("city").value.trim();
+  if (!city) return;
+
+  $("progress-card").hidden = false;
+  $("result-card").hidden = true;
+  $("error").hidden = true;
+  $("log").hidden = true;
+  $("log").textContent = "";
+  $("bar").style.width = "0%";
+  $("stage").textContent = "menghubungi server…";
+  $("count").textContent = "";
+  $("run").disabled = true;
+  setStatus("menyiapkan Chromium", "on");
+
+  let response;
+  try {
+    response = await fetch("/api/maps/scrape", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        city,
+        keyword: $("keyword").value.trim() || "gym",
+        limit: Number($("limit").value) || 25,
+        social: $("social").checked,
+        ig_verify: true,
+        ig_discover: $("ig_discover").checked,
+        keep_all: $("keep_all").checked
+      })
+    });
+  } catch (e) { fail("Tidak bisa menghubungi server: " + e.message); return; }
+
+  const body = await response.json();
+  if (!response.ok) { fail(body.error || "permintaan ditolak"); return; }
+
+  jobId = body.job_id;
+  setStatus("berjalan", "on");
+  timer = setInterval(poll, 1500);
+});
+
+$("again").addEventListener("click", () => {
+  $("progress-card").hidden = true;
+  $("result-card").hidden = true;
+  $("run").disabled = false;
+  $("city").focus();
+});
+
+$("download").addEventListener("click", () => {
+  if (jobId) window.location = "/api/maps/export?job_id=" + jobId;
+});
+
+async function poll() {
+  const response = await fetch("/api/maps/job/" + jobId);
+  const job = await response.json();
+  if (!response.ok) { fail(job.error || "job hilang"); return; }
+
+  if (job.status === "error") { fail(job.error || "gagal"); return; }
+
+  $("stage").textContent = job.stage;
+  if (job.total) {
+    $("count").textContent = job.done + " / " + job.total;
+    $("bar").style.width = Math.round((job.done / job.total) * 100) + "%";
+  }
+  if (job.log && job.log.length) {
+    $("log").hidden = false;
+    $("log").textContent = job.log.join("\n");
+    $("log").scrollTop = $("log").scrollHeight;
+  }
+
+  if (job.status === "done") {
+    clearInterval(timer);
+    $("run").disabled = false;
+    $("bar").style.width = "100%";
+    $("stage").textContent = "selesai";
+    setStatus(job.rows.length + " tempat siap diunduh", "on");
+    rowsData = job.rows;
+    render(job.rows);
+  }
+}
+
+function render(rows) {
+  $("result-card").hidden = false;
+  $("k-total").textContent = rows.length;
+  $("k-phone").textContent = rows.filter(r => r.phone).length;
+  $("k-ig").textContent = rows.filter(r => r.instagram).length;
+  $("k-tt").textContent = rows.filter(r => r.tiktok).length;
+
+  const wrap = $("table-wrap");
+  if (!rows.length) {
+    wrap.innerHTML = '<div class="empty">Tidak ada hasil yang cocok.</div>';
+    return;
+  }
+
+  const head = `<tr><th>Nama</th><th>Nomor HP</th><th>Sosial</th><th>Alamat</th><th>Rating</th><th>Maps</th></tr>`;
+  const body = rows.map((r) => {
+    const phone = r.phone
+      ? `<span class="phone">${escapeHtml(r.phone)}</span>` +
+        (r.whatsapp ? ` <a href="${escapeHtml(r.whatsapp)}" target="_blank" rel="noopener">WA</a>` : "")
+      : '<span style="color:var(--muted)">—</span>';
+    const socials = [];
+    if (r.instagram) socials.push(`<a href="${escapeHtml(r.instagram)}" target="_blank" rel="noopener">IG</a>`);
+    if (r.tiktok) socials.push(`<a href="${escapeHtml(r.tiktok)}" target="_blank" rel="noopener">TT</a>`);
+    let social = socials.length ? socials.join(" ") : '<span style="color:var(--muted)">—</span>';
+    const st = r.ig_status || "";
+    if (st.startsWith("public")) {
+      social += ` <span class="mark proof">public${r.ig_followers ? " · " + escapeHtml(r.ig_followers) : ""}</span>`;
+    } else if (st) {
+      social += ` <span class="mark warn">${escapeHtml(st)}</span>`;
+    }
+    const maps = r.maps_url
+      ? `<a href="${escapeHtml(r.maps_url)}" target="_blank" rel="noopener">buka</a>`
+      : "—";
+    return `<tr>
+      <td><div>${escapeHtml(r.name)}</div>
+        ${r.website ? `<div><a href="${escapeHtml(r.website)}" target="_blank" rel="noopener" style="font-size:12px">website</a></div>` : ""}</td>
+      <td>${phone}</td>
+      <td>${social}</td>
+      <td>${escapeHtml(r.address || "—")}</td>
+      <td class="num">${escapeHtml(r.rating || "—")}</td>
+      <td>${maps}</td>
+    </tr>`;
+  }).join("");
+
+  wrap.innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+</script>
+</body>
+</html>

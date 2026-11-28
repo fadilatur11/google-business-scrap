@@ -1,0 +1,143 @@
+"""Job runner untuk scraper Google Maps (dipakai GUI web).
+
+Berbeda dengan jobs.py (OSM/Places), job ini menggerakkan Chromium sehingga
+butuh waktu puluhan detik. Karena itu progresnya dilaporkan per tempat.
+"""
+
+import threading
+import traceback
+import uuid
+from datetime import datetime
+
+from . import ig, maps, social
+
+_jobs: dict[str, dict] = {}
+_lock = threading.Lock()
+
+
+def _patch(job_id: str, **fields) -> None:
+    with _lock:
+        job = _jobs.get(job_id)
+        if job:
+            job.update(fields)
+
+
+def _log(job_id: str, message: str) -> None:
+    with _lock:
+        job = _jobs.get(job_id)
+        if job:
+            job["log"].append(message)
+
+
+def create(options: dict) -> str:
+    job_id = uuid.uuid4().hex[:12]
+    with _lock:
+        _jobs[job_id] = {
+            "id": job_id,
+            "options": options,
+            "status": "queued",
+            "stage": "menunggu",
+            "done": 0,
+            "total": 0,
+            "log": [],
+            "rows": [],
+            "error": "",
+            "started_at": datetime.now().isoformat(timespec="seconds"),
+            "finished_at": "",
+        }
+    threading.Thread(target=_run, args=(job_id,), daemon=True).start()
+    return job_id
+
+
+def get(job_id: str) -> dict | None:
+    with _lock:
+        job = _jobs.get(job_id)
+        return dict(job) if job else None
+
+
+def _run(job_id: str) -> None:
+    options = (_jobs.get(job_id) or {}).get("options", {})
+    keyword = options.get("keyword", "gym")
+    city = options.get("city", "")
+    _patch(job_id, status="running", stage="membuka Google Maps")
+
+    def progress(info: dict) -> None:
+        stage = info.get("stage", "")
+        if stage == "mulai":
+            _patch(job_id, stage="membuka Google Maps")
+        elif stage == "daftar":
+            _patch(job_id, stage="membaca daftar hasil", total=info.get("total", 0))
+            _log(job_id, f"{info.get('total', 0)} tempat ditemukan")
+        elif stage == "tempat":
+            done, total = info.get("done", 0), info.get("total", 0)
+            _patch(job_id, stage=f"membuka tempat {done}/{total}", done=done, total=total)
+            name, phone = info.get("name"), info.get("phone")
+            if name:
+                _log(job_id, f"{name} — {phone or 'tanpa nomor'}")
+
+    try:
+        rows = maps.scrape(
+            keyword,
+            city,
+            limit=int(options.get("limit") or 25),
+            headless=True,
+            pause=float(options.get("pause") or 1.2),
+            verbose=False,
+            progress=progress,
+        )
+    except Exception as error:
+        _patch(job_id, status="error", stage="gagal", error=str(error))
+        _log(job_id, f"{type(error).__name__}: {error}")
+        if not isinstance(error, RuntimeError):
+            _log(job_id, traceback.format_exc(limit=2))
+        return
+
+    if not rows:
+        _patch(job_id, status="error", stage="gagal",
+               error="Tidak ada tempat ditemukan. Coba kata kunci atau kota lain.")
+        return
+
+    if not options.get("keep_all"):
+        before = len(rows)
+        rows = maps.filter_relevant(rows)
+        _log(job_id, f"Filter relevansi: {before} -> {len(rows)} tempat")
+
+    if options.get("social", True):
+        _patch(job_id, stage="cek Instagram/TikTok dari website gym")
+        try:
+            rows = social.enrich_rows(rows, verbose=False)
+        except Exception as error:  # sosial opsional, jangan gagalkan seluruh job
+            _log(job_id, f"pencarian sosial dilewati: {type(error).__name__}")
+
+    # verifikasi IG: pastikan public, bukan private, dan benar akun gymnya
+    if options.get("ig_verify", True):
+        discover = bool(options.get("ig_discover"))
+
+        def ig_progress(info: dict) -> None:
+            if info.get("stage") == "ig":
+                done, total = info.get("done", 0), info.get("total", 0)
+                _patch(job_id, stage=f"cek profil IG {done}/{total}", done=done, total=total)
+
+        _patch(job_id, stage="verifikasi akun Instagram")
+        try:
+            rows = ig.verify_rows(rows, discover=discover, progress=ig_progress)
+            public = sum(1 for row in rows if (row.get("ig_status") or "").startswith("public"))
+            dropped = sum(1 for row in rows if "dibuang" in (row.get("ig_status") or ""))
+            _log(job_id, f"IG public: {public}, dibuang (private/tidak cocok): {dropped}")
+        except Exception as error:
+            _log(job_id, f"verifikasi IG dilewati: {type(error).__name__}")
+
+    # urut abjad supaya tabel dan Excel sama
+    rows.sort(key=lambda row: (row.get("name") or "").casefold())
+
+    _patch(
+        job_id,
+        status="done",
+        stage="selesai",
+        rows=rows,
+        total=len(rows),
+        done=len(rows),
+        finished_at=datetime.now().isoformat(timespec="seconds"),
+    )
+    with_phone = sum(1 for row in rows if row.get("phone"))
+    _log(job_id, f"selesai: {len(rows)} tempat, {with_phone} punya nomor")
