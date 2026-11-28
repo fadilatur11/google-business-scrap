@@ -149,6 +149,7 @@ Excel selalu <strong>urut A–Z</strong>. Kata kunci ganda (mis. <code>gym, fitn
         <button class="small primary" id="download">Unduh Excel</button>
       </span>
     </div>
+    <div class="hint" id="excel-path" hidden style="margin-top:8px"></div>
     <div id="table-wrap"></div>
   </section>
 </div>
@@ -254,6 +255,11 @@ async function poll() {
     setStatus(job.rows.length + " tempat siap diunduh", "on");
     rowsData = job.rows;
     render(job.rows);
+    const ep = $("excel-path");
+    if (job.excel_path) {
+      ep.hidden = false;
+      ep.innerHTML = "Excel tersimpan di: <code>" + escapeHtml(job.excel_path) + "</code>";
+    }
   }
 }
 

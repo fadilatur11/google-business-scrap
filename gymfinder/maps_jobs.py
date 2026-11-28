@@ -4,12 +4,16 @@ Berbeda dengan jobs.py (OSM/Places), job ini menggerakkan Chromium sehingga
 butuh waktu puluhan detik. Karena itu progresnya dilaporkan per tempat.
 """
 
+import os
 import threading
 import traceback
 import uuid
 from datetime import datetime
+from pathlib import Path
 
 from . import ig, maps, social
+
+OUT_DIR = Path(os.environ.get("GYMFINDER_OUT", Path(__file__).resolve().parent.parent / "out"))
 
 _jobs: dict[str, dict] = {}
 _lock = threading.Lock()
@@ -41,6 +45,7 @@ def create(options: dict) -> str:
             "total": 0,
             "log": [],
             "rows": [],
+            "excel_path": "",
             "error": "",
             "started_at": datetime.now().isoformat(timespec="seconds"),
             "finished_at": "",
@@ -146,6 +151,19 @@ def _run(job_id: str) -> None:
     # urut abjad supaya tabel dan Excel sama
     rows.sort(key=lambda row: (row.get("name") or "").casefold())
 
+    # tulis Excel langsung saat selesai, supaya path-nya bisa ditampilkan
+    city = options.get("city", "hasil")
+    slug = "".join(c if c.isalnum() else "-" for c in city.lower()).strip("-") or "hasil"
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    excel_path = OUT_DIR / f"gym-{slug}-{job_id}.xlsx"
+    try:
+        maps.to_xlsx(rows, str(excel_path))
+        excel_path = str(excel_path)
+        _log(job_id, f"Excel tersimpan: {excel_path}")
+    except Exception as error:
+        excel_path = ""
+        _log(job_id, f"Gagal menulis Excel: {type(error).__name__}: {error}")
+
     _patch(
         job_id,
         status="done",
@@ -153,6 +171,7 @@ def _run(job_id: str) -> None:
         rows=rows,
         total=len(rows),
         done=len(rows),
+        excel_path=str(excel_path),
         finished_at=datetime.now().isoformat(timespec="seconds"),
     )
     with_phone = sum(1 for row in rows if row.get("phone"))

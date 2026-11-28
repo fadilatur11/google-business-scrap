@@ -53,6 +53,7 @@ def maps_status(job_id: str):
             "done": job["done"],
             "total": job["total"],
             "log": job["log"][-40:],
+            "excel_path": job.get("excel_path", ""),
             "rows": job["rows"] if job["status"] == "done" else [],
         }
     )
@@ -68,8 +69,9 @@ def maps_export():
 
     city = job["options"].get("city", "hasil")
     slug = "".join(c if c.isalnum() else "-" for c in city.lower()).strip("-") or "hasil"
-    path = f"/tmp/gym-{slug}-{job_id}.xlsx"
-    maps.to_xlsx(job["rows"], path)
+    path = job.get("excel_path") or f"/tmp/gym-{slug}-{job_id}.xlsx"
+    if not os.path.exists(path):
+        maps.to_xlsx(job["rows"], path)
     with open(path, "rb") as handle:
         body = handle.read()
     return body, 200, {
