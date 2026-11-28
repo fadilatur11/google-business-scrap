@@ -48,12 +48,15 @@ def _launch(pw, headless: bool = True):
     raise RuntimeError("tidak bisa meluncurkan Chromium. Dicoba: " + "; ".join(errors))
 
 
-def _collect_links(page, limit: int) -> list[str]:
-    """Gulir feed sampai jumlah tautan tempat tidak bertambah lagi."""
+def _collect_links(page, limit: int | None) -> list[str]:
+    """Gulir feed sampai tautan berhenti bertambah (atau cap `limit` tercapai).
+
+    limit None/0 = tanpa batas: gulir sampai Google benar-benar kehabisan hasil.
+    """
     page.wait_for_selector(FEED, timeout=25_000)
     seen: list[str] = []
     stale = 0
-    for _ in range(30):
+    for _ in range(400):  # 400 iterasi gulir = ratusan tempat, cukup untuk "unlimited"
         links = page.eval_on_selector_all(
             PLACE_LINK, "els => els.map(e => e.getAttribute('href'))"
         )
@@ -63,9 +66,9 @@ def _collect_links(page, limit: int) -> list[str]:
             stale = 0
         else:
             stale += 1
-            if stale >= 3:
+            if stale >= 4:
                 break
-        if len(seen) >= limit:
+        if limit and len(seen) >= limit:
             break
         page.eval_on_selector(FEED, "el => el.scrollBy(0, el.scrollHeight)")
         page.wait_for_timeout(1200)
@@ -74,7 +77,7 @@ def _collect_links(page, limit: int) -> list[str]:
     for link in seen:
         if link not in unique:
             unique.append(link)
-    return unique[:limit]
+    return unique[:limit] if limit else unique
 
 
 def _read_place(page, timeout: int = 15_000) -> dict:
@@ -130,7 +133,7 @@ def _read_place(page, timeout: int = 15_000) -> dict:
 def scrape(
     keyword: str,
     city: str,
-    limit: int = 30,
+    limit: int | None = None,
     headless: bool = True,
     pause: float = 1.5,
     verbose: bool = True,
@@ -138,6 +141,7 @@ def scrape(
 ) -> list[dict]:
     """Cari `keyword` di `city`, buka tiap hasil, kembalikan data kontaknya.
 
+    `limit` None/0 = semua hasil yang Google berikan (unlimited).
     `progress` opsional: dipanggil dengan dict {stage, done, total, name, phone}
     agar UI web bisa menampilkan kemajuan.
     """

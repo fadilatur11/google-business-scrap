@@ -18,7 +18,7 @@ cd ~/gymfinder
 python3 web_app.py            # buka http://127.0.0.1:5000
 ```
 
-Isi kota → kata kunci → **Scrape**. Progres live per tempat; selesai tinggal
+Isi kota → kata kunci → **Scrape**. Kolom "Maks. tempat" kosong/0 = **unlimited** (semua hasil). Progres live per tempat; selesai tinggal
 **Unduh Excel**. Kolom di Excel:
 
 `Nama | Nomor HP | WhatsApp | Instagram | IG Pengikut | IG Status | TikTok |
@@ -37,11 +37,11 @@ semua** (tanpa filter gym).
 ## Jalankan via CLI (tanpa browser)
 
 ```bash
-python3 scrape_maps.py "gym" "Probolinggo" -o probolinggo.xlsx --limit 30
-python3 scrape_maps.py "gym" "Kota Bandung" --limit 40 --ig-guess --csv hasil.csv
+python3 scrape_maps.py "gym" "Probolinggo" -o probolinggo.xlsx          # semua hasil (unlimited)
+python3 scrape_maps.py "gym" "Kota Bandung" --limit 40 --ig-guess --csv hasil.csv   # atau batasi
 ```
 
-Opsi: `--limit N` (default 30), `--show` (lihat Chromium-nya), `--csv`,
+Opsi: `--limit N` (default: **tanpa batas** — semua hasil yang Google berikan), `--show` (lihat Chromium-nya), `--csv`,
 `--all` (tanpa filter), `--no-social`, `--ig-guess` (cari IG dari nama).
 
 ## Cara kerja

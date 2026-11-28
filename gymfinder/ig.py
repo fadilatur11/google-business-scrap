@@ -81,16 +81,19 @@ def _launch(pw):
     return launch_chromium(pw)
 
 
-def fetch_profiles(handles: list[str], pause: float = 1.2, max_profiles: int = 40) -> dict[str, dict]:
+def fetch_profiles(handles: list[str], pause: float = 1.2, max_profiles: int | None = None) -> dict[str, dict]:
     """Baca banyak profil IG sekaligus dengan satu browser.
 
+    max_profiles None = semua handle yang diminta (unlimited).
     Return: {handle: {exists, private, followers, display_name, bio}}
     """
     from playwright.sync_api import sync_playwright
 
     profiles: dict[str, dict] = {}
     wanted = [h.strip().strip("@/") for h in handles if h and h.strip()]
-    wanted = list(dict.fromkeys(wanted))[:max_profiles]
+    wanted = list(dict.fromkeys(wanted))
+    if max_profiles:
+        wanted = wanted[:max_profiles]
 
     with sync_playwright() as pw:
         browser = _launch(pw)

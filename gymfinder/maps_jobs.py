@@ -79,7 +79,7 @@ def _run(job_id: str) -> None:
         rows = maps.scrape(
             keyword,
             city,
-            limit=int(options.get("limit") or 25),
+            limit=options.get("limit") or None,  # 0/kosong = unlimited
             headless=True,
             pause=float(options.get("pause") or 1.2),
             verbose=False,

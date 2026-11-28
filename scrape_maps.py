@@ -22,7 +22,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("keyword", nargs="?", default="gym", help="kata kunci, mis. 'gym' atau 'fitness center'")
     parser.add_argument("city", nargs="?", help="nama kota, mis. 'Probolinggo'")
     parser.add_argument("-o", "--output", help="file .xlsx (default gym-<kota>.xlsx)")
-    parser.add_argument("--limit", type=int, default=30, help="maksimal tempat yang dibuka (default 30)")
+    parser.add_argument("--limit", type=int, default=None, help="maksimal tempat yang dibuka (default: semua / unlimited)")
     parser.add_argument("--pause", type=float, default=1.5, help="jeda antar tempat, detik (default 1.5)")
     parser.add_argument("--show", action="store_true", help="tampilkan jendela browser (bukan headless)")
     parser.add_argument("--csv", help="juga tulis CSV ke path ini")

@@ -111,7 +111,7 @@
         </div>
         <div class="field narrow">
           <label for="limit">Maks. tempat</label>
-          <input id="limit" type="number" value="25" min="1" max="60">
+          <input id="limit" type="number" value="" min="0" placeholder="0 = semua (unlimited)">
         </div>
         <button type="submit" class="primary" id="run">Scrape</button>
       </div>
@@ -199,7 +199,7 @@ $("form").addEventListener("submit", async (event) => {
       body: JSON.stringify({
         city,
         keyword: $("keyword").value.trim() || "gym",
-        limit: Number($("limit").value) || 25,
+        limit: Number($("limit").value) || 0,  // 0 = unlimited
         social: $("social").checked,
         ig_verify: true,
         ig_discover: $("ig_discover").checked,

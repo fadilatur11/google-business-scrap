@@ -30,7 +30,7 @@ def maps_start():
     options = {
         "keyword": (payload.get("keyword") or "gym").strip(),
         "city": city,
-        "limit": max(1, min(int(payload.get("limit") or 25), 60)),
+        "limit": int(payload.get("limit") or 0) or None,  # 0/kosong = unlimited
         "pause": payload.get("pause") or 1.2,
         "social": payload.get("social", True),
         "keep_all": bool(payload.get("keep_all")),
