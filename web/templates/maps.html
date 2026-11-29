@@ -136,6 +136,7 @@ Excel selalu <strong>urut A–Z</strong>. Kata kunci ganda (mis. <code>gym, fitn
   </section>
 
   <section class="card" id="result-card" hidden>
+    <div class="hint" id="funnel" style="margin-bottom:16px"></div>
     <div class="kpis">
       <div>Tempat<b id="k-total">0</b></div>
       <div>Punya nomor<b id="k-phone">0</b></div>
@@ -255,6 +256,13 @@ async function poll() {
     setStatus(job.rows.length + " tempat siap diunduh", "on");
     rowsData = job.rows;
     render(job.rows);
+    // rekonsiliasi angka supaya kelihatan apa yang dibuang dan kenapa
+    const parts = [`ditemukan ${job.found || job.rows.length}`];
+    if (job.unique && job.unique !== job.found) parts.push(`unik ${job.unique} (duplikat ${job.found - job.unique} dibuang)`);
+    if (job.dropped_filter) parts.push(`bukan gym ${job.dropped_filter} dibuang`);
+    if (job.failed_count) parts.push(`gagal dibaca ${job.failed_count}`);
+    parts.push(`<strong>${job.rows.length} masuk Excel</strong>`);
+    $("funnel").innerHTML = parts.join(" → ");
     const ep = $("excel-path");
     if (job.excel_path) {
       ep.hidden = false;

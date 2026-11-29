@@ -46,6 +46,8 @@ def create(options: dict) -> str:
             "log": [],
             "rows": [],
             "excel_path": "",
+            "found": 0,
+            "failed_count": 0,
             "error": "",
             "started_at": datetime.now().isoformat(timespec="seconds"),
             "finished_at": "",
@@ -76,6 +78,9 @@ def _run(job_id: str) -> None:
         elif stage == "daftar":
             _patch(job_id, stage="membaca daftar hasil", total=info.get("total", 0))
             _log(job_id, f"[{info.get('keyword', '')}] {info.get('total', 0)} tempat ditemukan")
+        elif stage == "gagal_baca":
+            _patch(job_id, failed_count=_jobs[job_id].get("failed_count", 0) + info.get("count", 0))
+            _log(job_id, f"[{info.get('keyword','')}] {info.get('count', 0)} tempat gagal dibaca")
         elif stage == "tempat":
             done, total = info.get("done", 0), info.get("total", 0)
             _patch(job_id, stage=f"[{info.get('keyword', '')}] membuka tempat {done}/{total}",
@@ -111,6 +116,7 @@ def _run(job_id: str) -> None:
         return
 
     rows = maps.merge_rows(batches)
+    _patch(job_id, found=len(batches), unique=len(rows))
     if keywords:
         _log(job_id, f"total {len(batches)} ditemukan via {len(keywords)} kata kunci -> {len(rows)} unik")
     if not rows:
@@ -121,7 +127,9 @@ def _run(job_id: str) -> None:
     if not options.get("keep_all"):
         before = len(rows)
         rows = maps.filter_relevant(rows)
-        _log(job_id, f"Filter relevansi: {before} -> {len(rows)} tempat")
+        _patch(job_id, filtered=len(rows), dropped_filter=before - len(rows))
+        _log(job_id, f"Filter relevansi: {before} -> {len(rows)} tempat "
+                     f"({before - len(rows)} bukan gym/duplikat dibuang)")
 
     if options.get("social", True):
         _patch(job_id, stage="cek Instagram/TikTok dari website gym")
@@ -171,6 +179,7 @@ def _run(job_id: str) -> None:
         rows=rows,
         total=len(rows),
         done=len(rows),
+        exported=len(rows),
         excel_path=str(excel_path),
         finished_at=datetime.now().isoformat(timespec="seconds"),
     )

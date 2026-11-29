@@ -195,3 +195,15 @@ def test_merge_rows_gabung_duplikat_antar_kata_kunci():
     dhs = next(r for r in merged if r["name"] == "DHS Fitness Center")
     assert dhs["phone"] == "+62812" and dhs["whatsapp"] and dhs["website"]
     assert any(r["name"] == "Nox Gym" for r in merged)
+
+
+def test_filter_pakai_kategori_google_bukan_cuma_nama():
+    """Gym bernama 'MP Fit Pro'/'Nox' dulu hilang karena namanya tanpa 'gym'."""
+    from gymfinder.maps import is_relevant
+
+    assert is_relevant({"name": "MP Fit Pro", "category": "Tempat Fitness"}) is True
+    assert is_relevant({"name": "Nox", "category": "Pusat kebugaran"}) is True
+    assert is_relevant({"name": "MP Fit Pro", "category": ""}) is False
+    # kategori jelas bukan gym tetap dibuang walau namanya menggoda
+    assert is_relevant({"name": "Toko Alat Fitness", "category": "Toko"}) is False
+    assert is_relevant({"name": "RM Padang", "category": "Restoran"}) is False

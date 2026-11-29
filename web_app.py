@@ -54,6 +54,12 @@ def maps_status(job_id: str):
             "total": job["total"],
             "log": job["log"][-40:],
             "excel_path": job.get("excel_path", ""),
+            "found": job.get("found", 0),
+            "unique": job.get("unique", 0),
+            "filtered": job.get("filtered", 0),
+            "dropped_filter": job.get("dropped_filter", 0),
+            "failed_count": job.get("failed_count", 0),
+            "exported": len(job["rows"]),
             "rows": job["rows"] if job["status"] == "done" else [],
         }
     )

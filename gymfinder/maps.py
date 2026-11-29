@@ -118,8 +118,17 @@ def _read_place(page, timeout: int = 15_000) -> dict:
     if element:
         website = element.get_attribute("href") or ""
 
+    # kategori Google, mis. "Tempat Fitness", "Pusat kebugaran", "Gym"
+    category = ""
+    for selector in ('button[jsaction*="category"]', 'button.DkEaL', '[jsaction*="pane.rating.category"]'):
+        element = page.query_selector(selector)
+        if element:
+            category = (element.text_content() or "").strip()
+            break
+
     return {
         "name": name,
+        "category": category,
         "address": address,
         "phone": normalized or "",
         "phone_raw": phone_raw,
@@ -192,6 +201,7 @@ def scrape(
             print(f"  {len(links)} tempat ditemukan, membuka satu per satu…")
         report(stage="daftar", done=0, total=len(links))
 
+        failed: list[str] = []
         for index, href in enumerate(links, 1):
             try:
                 page.goto(href, timeout=45_000, wait_until="domcontentloaded")
@@ -206,10 +216,13 @@ def scrape(
             except Exception as error:
                 if verbose:
                     print(f"  [{index}/{len(links)}] gagal: {type(error).__name__}")
+                failed.append(href)
                 report(stage="tempat", done=index, total=len(links),
                        name="", phone="", error=type(error).__name__)
             time.sleep(pause)
 
+        if failed:
+            report(stage="gagal_baca", count=len(failed), urls=failed[:20])
         browser.close()
     return results
 
@@ -271,11 +284,36 @@ _NOISE = re.compile(
 )
 
 
+_CATEGORY_OK = re.compile(
+    r"(fitnes|kebugaran|gym|senam|pilates|yoga|bela\s*diri|tinju|boxing|"
+    r"angkat\s*beban|aerobik|zumba|sport|olahraga|sports?\s*centre|recreation)",
+    re.IGNORECASE,
+)
+
+# kategori Google yang jelas BUKAN gym
+_CATEGORY_NOISE = re.compile(
+    r"(toko|shop|store|restoran|rumah\s*makan|cafe|kafe|apotek|hotel|"
+    r"minimarket|supermarket|tempat\s*ibadah|sekolah|kantor)",
+    re.IGNORECASE,
+)
+
+
 def is_relevant(row: dict) -> bool:
-    """True kalau namanya masuk akal sebagai gym/tempat latihan."""
+    """True kalau tempat ini masuk akal sebagai gym/tempat latihan.
+
+    Kategori Google dipakai lebih dulu (lebih akurat daripada nama), lalu nama
+    sebagai cadangan — supaya gym bernama "MP Fit Pro" atau "Nox" tidak hilang
+    hanya karena namanya tidak memuat kata "gym".
+    """
     name = row.get("name", "")
-    if _NOISE.search(name):
+    category = row.get("category", "") or ""
+
+    if _NOISE.search(name) or _CATEGORY_NOISE.search(category):
         return False
+
+    if _CATEGORY_OK.search(category):
+        return True
+
     return bool(_RELEVANT.search(name))
 
 
